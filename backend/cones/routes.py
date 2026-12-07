@@ -4,8 +4,10 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from backend.auth import require_user
+from backend.auth import require_operator, require_user
+from backend.cones import seats as seat_store
 from backend.cones import service as cone_svc
+from backend.db import session
 
 router = APIRouter(prefix="/api/cones", tags=["cones"])
 
@@ -14,6 +16,15 @@ class MetersBody(BaseModel):
     upper_meters: float = Field(gt=0)
     lower_meters: float = Field(gt=0)
     bobbin_aligned: bool = True
+    creel_side: str = Field(default="right", pattern="^(left|right)$")
+    bobbin_barcode: str | None = None
+
+
+class SeatBody(BaseModel):
+    barcode: str | None = None
+    pin_seated: bool = True
+    aligned: bool = True
+    empty_pulse_count: int = 0
 
 
 class TwistBody(BaseModel):
@@ -50,7 +61,47 @@ def get_cone(lot_id: int, _user=Depends(require_user)):
     if not lot:
         raise HTTPException(status_code=404, detail="纱批不存在")
     gate = cone_svc.preview_winding_gate(lot_id)
-    return {"lot": lot, "winding_gate": gate}
+    return {
+        "lot": lot,
+        "winding_gate": gate,
+        "winding_state": seat_store.winding_state(lot_id),
+    }
+
+
+@router.get("/{lot_id}/seat-leds")
+def cone_seat_leds(lot_id: int, _user=Depends(require_user)):
+    if not cone_svc.get_lot(lot_id):
+        raise HTTPException(status_code=404, detail="纱批不存在")
+    return {"lot_id": lot_id, "seats": seat_store.seat_leds(lot_id)}
+
+
+@router.post("/{lot_id}/seats/{side}")
+def post_seat(lot_id: int, side: str, body: SeatBody, _user=Depends(require_operator)):
+    if side not in {"left", "right"}:
+        raise HTTPException(status_code=400, detail="筒架侧位只能是 left 或 right")
+    if not cone_svc.get_lot(lot_id):
+        raise HTTPException(status_code=404, detail="纱批不存在")
+    with session() as conn:
+        seat = seat_store.upsert_seat(
+            conn,
+            lot_id,
+            side,
+            barcode=body.barcode,
+            aligned=body.aligned,
+            pin_seated=body.pin_seated,
+            empty_pulse_count=body.empty_pulse_count,
+        )
+    return {"ok": True, "seat": seat}
+
+
+@router.post("/{lot_id}/seats/{side}/clear-pulses")
+def clear_seat_pulses(lot_id: int, side: str, _user=Depends(require_operator)):
+    if side not in {"left", "right"}:
+        raise HTTPException(status_code=400, detail="筒架侧位只能是 left 或 right")
+    try:
+        return seat_store.clear_empty_pulses(lot_id, side)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/{lot_id}/timeline")
@@ -61,8 +112,7 @@ def cone_timeline(lot_id: int, _user=Depends(require_user)):
 
 
 @router.post("/{lot_id}/meters")
-def post_meters(lot_id: int, body: MetersBody, request: Request, _user=Depends(require_user)):
-    user = require_user(request)
+def post_meters(lot_id: int, body: MetersBody, user=Depends(require_operator)):
     try:
         return cone_svc.record_winding_meters(
             lot_id,
@@ -70,6 +120,8 @@ def post_meters(lot_id: int, body: MetersBody, request: Request, _user=Depends(r
             lower_meters=body.lower_meters,
             bobbin_aligned=body.bobbin_aligned,
             actor=user["display_name"],
+            creel_side=body.creel_side,
+            bobbin_barcode=body.bobbin_barcode,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

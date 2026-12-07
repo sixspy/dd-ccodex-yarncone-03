@@ -18,6 +18,11 @@ CUTS: dict[str, str] = {
     "dye_open_blocks_outbound_release": "染程未结案禁放行出库",
 }
 
+IMPLEMENTED: set[str] = {"bobbin_misalign_blocks_meters", "tension_empty_blocks_shift_estimate"}
+
 
 def list_pending() -> list[dict[str, str]]:
-    return [{"id": k, "label": v} for k, v in CUTS.items()]
+    return [
+        {"id": k, "label": v, "status": "implemented" if k in IMPLEMENTED else "pending"}
+        for k, v in CUTS.items()
+    ]

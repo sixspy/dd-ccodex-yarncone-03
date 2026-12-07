@@ -19,13 +19,20 @@
       "meters_txn_id": "MET-seed-01",
       "vat_code": "VAT-B2",
       "dye_case_closed": 1,
-      "status": "finished",
+      "status": "dyed",
       "created_at": "2026-04-01T08:00:00+00:00",
+      "seats": [
+        {"creel_side": "left", "barcode": "BB-YC-2604-01-L", "pin_seated": true, "aligned": true, "empty_pulse_count": 0},
+        {"creel_side": "right", "barcode": null, "pin_seated": false, "aligned": false, "empty_pulse_count": 2, "reject_reason": "右路筒座空座，脉冲作废"}
+      ],
+      "meter_rows": [
+        {"creel_side": "left", "upper_meters": 12400, "lower_meters": 12380, "txn_id": "MET-seed-01-L", "bobbin_barcode": "BB-YC-2604-01-L"}
+      ],
       "timeline": [
         {"seq": 1, "event_kind": "intake", "title": "纱批入列", "detail": "仓库交接完成", "actor": "仓库"},
         {"seq": 2, "event_kind": "dye_start", "title": "染程开计", "detail": "染缸 VAT-B2 开缸", "actor": "染色"},
         {"seq": 3, "event_kind": "dye_close", "title": "染程结案", "detail": "色差合格封缸", "actor": "染色"},
-        {"seq": 4, "event_kind": "winding", "title": "络筒完成", "detail": "双路张力稳定", "actor": "络筒"}
+        {"seq": 4, "event_kind": "winding", "title": "络筒米数入账", "detail": "左路实锭同笔入册，右路空座待对位", "actor": "络筒"}
       ]
     },
     {
@@ -74,6 +81,10 @@
       "dye_case_closed": 1,
       "status": "dyed",
       "created_at": "2026-03-28T14:00:00+00:00",
+      "seats": [
+        {"creel_side": "left", "barcode": "BB-YC-2603-99-L", "pin_seated": true, "aligned": true, "empty_pulse_count": 0},
+        {"creel_side": "right", "barcode": "BB-YC-2603-99-R", "pin_seated": true, "aligned": true, "empty_pulse_count": 0}
+      ],
       "timeline": [
         {"seq": 1, "event_kind": "intake", "title": "试样纱登记", "detail": "不可量产可售", "actor": "研发"}
       ]

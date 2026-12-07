@@ -4,6 +4,7 @@ from __future__ import annotations
 import secrets
 from typing import Any
 
+from backend.cones.seats import winding_state
 from backend.cones.service import get_lot
 from backend.db import row_to_dict, session, utc_now
 from backend.pending_cuts import colorfast_sample_blocks_outbound
@@ -37,6 +38,8 @@ def sign_outbound(
         raise ValueError(sample_yarn_marked_mass_sale.RULE_LABEL)
     if not lot.get("dye_case_closed"):
         raise ValueError(dye_open_blocks_outbound_release.RULE_LABEL)
+    if not winding_state(lot_id)["settled"]:
+        raise ValueError("络筒米数未落稳，不得预盖出库签")
     if prefill_twist and twist_value is not None:
         outbound_twist_prefill_before_print.enforce({"lot_id": lot_id})
     slip_code = f"OB-{lot['lot_code']}-{secrets.token_hex(3).upper()}"

@@ -8,14 +8,16 @@ RULE_LABEL = "张力仪空读禁用班末估算顶替"
 
 
 def check(context: dict[str, Any] | None = None) -> dict[str, Any]:
-    """空桩：返回 pending，不得在生产路径静默放行。"""
+    """空读必须拒绝，且班次摘要要为该行标红，不得估算顶替。"""
+    ctx = context or {}
     return {
-        "status": "pending",
+        "status": "block",
         "rule": RULE_LABEL,
         "module": "tension_empty_blocks_shift_estimate",
-        "context": context or {},
+        "reason": "张力仪空读不得用班末估算顶替",
+        "context": ctx,
     }
 
 
 def enforce(context: dict[str, Any]) -> None:
-    raise NotImplementedError(RULE_LABEL)
+    raise ValueError("张力仪空读不得用班末估算顶替")

@@ -41,6 +41,20 @@
     getCone(id) {
       return request("/api/cones/" + id);
     },
+    getSeatLeds(id) {
+      return request("/api/cones/" + id + "/seat-leds");
+    },
+    setSeat(id, side, payload) {
+      return request("/api/cones/" + id + "/seats/" + side, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    clearSeatPulses(id, side) {
+      return request("/api/cones/" + id + "/seats/" + side + "/clear-pulses", {
+        method: "POST",
+      });
+    },
     getTimeline(id) {
       return request("/api/cones/" + id + "/timeline");
     },
@@ -74,13 +88,16 @@
     pendingCuts() {
       return request("/api/pending-cuts");
     },
-    postMeters(id, upper, lower) {
+    postMeters(id, upper, lower, opts) {
+      const extra = opts || {};
       return request("/api/cones/" + id + "/meters", {
         method: "POST",
         body: JSON.stringify({
           upper_meters: upper,
           lower_meters: lower,
-          bobbin_aligned: true,
+          bobbin_aligned: extra.bobbin_aligned !== undefined ? extra.bobbin_aligned : true,
+          creel_side: extra.creel_side || "right",
+          bobbin_barcode: extra.bobbin_barcode || null,
         }),
       });
     },

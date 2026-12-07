@@ -44,6 +44,7 @@
           <span class="err" v-if="err">{{ err }}</span>
           <span style="color:var(--ok)" v-if="ok">{{ ok }}</span>
         </div>
+        <p style="padding:0 16px;color:var(--muted);font-size:0.85rem">米数未落稳（筒座空座/未对位）的批禁止预盖出库签。</p>
         <div class="table-wrap">
           <table class="data">
             <thead><tr><th>签号</th><th>纱批</th><th>捻度印</th><th>放行</th></tr></thead>

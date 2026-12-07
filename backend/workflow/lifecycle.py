@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.cones.seats import seat_led, winding_state
 from backend.cones.service import get_lot, list_lots, timeline_for_lot
 from backend.domain.dye_metrology import (
     build_hotspot_blurb,
@@ -49,6 +50,7 @@ def lot_health_snapshot(lot_id: int) -> dict[str, Any]:
     timeline = timeline_for_lot(lot_id)
     tension = tension_stats(lot_id)
     vat = get_vat(lot["vat_code"]) if lot.get("vat_code") else None
+    winding = winding_state(lot_id)
     blockers: list[str] = []
     if lot["moisture_pct"] > 7.5:
         blockers.append("含水偏高")
@@ -56,6 +58,20 @@ def lot_health_snapshot(lot_id: int) -> dict[str, Any]:
         blockers.append("色牢样未回")
     if not lot.get("dye_case_closed") and lot.get("status") in {"dyed", "wound", "finished"}:
         blockers.append("染程未结案")
+    # 络筒未落稳（空座/未对位/销子悬空）不得由生命周期推进到已络筒。
+    if winding["empty_sides"]:
+        blockers.append("筒座空座未对位")
+    if winding["misaligned_sides"]:
+        blockers.append("筒架未对位")
+    if winding["pin_suspended_sides"]:
+        blockers.append("筒座销子悬空")
+    winding_complete = bool(winding["settled"]) and all(
+        "已络完" in seat_led(lot_id, side)["led"] for side in ("left", "right")
+    ) if winding["seats"] else False
+    committed_wound = lot.get("status") == "wound" and winding_complete
+    effective_status = lot.get("status")
+    if lot.get("status") == "wound" and not winding_complete:
+        effective_status = "dyed"
     skew = upper_lower_skew_pct(lot.get("upper_meters"), lot.get("lower_meters"))
     risk = lot_risk_weight(
         float(lot["moisture_pct"]),
@@ -76,6 +92,10 @@ def lot_health_snapshot(lot_id: int) -> dict[str, Any]:
         "tension": tension,
         "vat": vat,
         "blockers": blockers,
+        "winding_complete": winding_complete,
+        "committed_wound": committed_wound,
+        "effective_status": effective_status,
+        "winding_state": winding,
         "meters_label": format_meters_pair(lot.get("upper_meters"), lot.get("lower_meters")),
         "twist_grade": twist_grade(float(lot["target_twist_cpm"])),
         "meter_skew_pct": skew,

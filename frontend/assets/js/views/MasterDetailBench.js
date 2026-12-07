@@ -15,8 +15,10 @@
         selectedId: null,
         detail: null,
         timeline: [],
+        seatLeds: [],
         search: "",
         err: "",
+        note: "",
         loading: false,
       };
     },
@@ -53,12 +55,34 @@
       async selectLot(id) {
         this.selectedId = id;
         try {
-          const [d, t] = await Promise.all([YarnApi.getCone(id), YarnApi.getTimeline(id)]);
+          const [d, t, s] = await Promise.all([
+            YarnApi.getCone(id),
+            YarnApi.getTimeline(id),
+            YarnApi.getSeatLeds(id),
+          ]);
           this.detail = d;
           this.timeline = (t.events || []).slice().reverse();
+          this.seatLeds = s.seats || [];
         } catch (e) {
           this.err = e.message;
         }
+      },
+      async clearPulses(seat) {
+        this.err = "";
+        this.note = "";
+        try {
+          await YarnApi.clearSeatPulses(this.selectedId, seat.side);
+          this.note = seat.side + " 路空座脉冲已清零（不产生米数）";
+          await this.selectLot(this.selectedId);
+        } catch (e) {
+          this.err = e.message;
+        }
+      },
+      ledClass(seat) {
+        if (seat.wound) return "badge";
+        if (seat.led.indexOf("空座") >= 0 || seat.led.indexOf("未对位") >= 0 || seat.led.indexOf("悬空") >= 0)
+          return "badge badge-danger";
+        return "badge badge-warn";
       },
       moistureClass(pct) {
         return pct > 7.5 ? "badge badge-warn" : "badge";
@@ -98,6 +122,19 @@
                 <span class="k">络筒闸门</span>
                 <span>{{ detail.winding_gate.allowed ? '可上络筒' : detail.winding_gate.reason }}</span>
               </div>
+              <div class="panel-head" style="border-radius:8px 8px 0 0;margin-top:8px">米数灯 · 筒管对位</div>
+              <div class="kv" style="margin-top:10px" v-for="seat in seatLeds" :key="seat.side">
+                <span class="k">{{ seat.side === 'left' ? '左路' : '右路' }}</span>
+                <span>
+                  <span :class="ledClass(seat)">{{ seat.led }}</span>
+                  <span class="lot-meta" v-if="seat.barcode"> · {{ seat.barcode }}</span>
+                  <span class="lot-meta" v-if="seat.empty_pulse_count"> · 空座脉冲 {{ seat.empty_pulse_count }}</span>
+                </span>
+              </div>
+              <div v-if="seatLeds.some(s => s.led.indexOf('空座') >= 0 || s.led.indexOf('未对位') >= 0)" style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn" style="background:var(--cream-200)" v-for="seat in seatLeds.filter(s => s.led.indexOf('空座') >= 0)" :key="'clear-'+seat.side" @click="clearPulses(seat)">换班清零 {{ seat.side }} 路脉冲</button>
+              </div>
+              <p style="color:var(--ok);font-size:0.85rem" v-if="note">{{ note }}</p>
               <p class="err" v-if="err">{{ err }}</p>
             </div>
             <div>

@@ -46,6 +46,7 @@
     template: `
       <div class="panel">
         <div class="panel-head">染缸控制台</div>
+        <p style="padding:0 16px;color:var(--muted);font-size:0.85rem">本页只读缸态；筒管米数与对位由络筒工作台记入，染缸页不得回填。</p>
         <div style="padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
           <label>挂批纱批 ID</label>
           <select v-model="lotPick" style="padding:8px;border-radius:8px">
@@ -60,7 +61,7 @@
             <strong>{{ v.vat_code }}</strong>
             <div>容量 {{ v.capacity_kg }} kg</div>
             <div>阀反馈 {{ v.valve_feedback_ok ? '正常' : '中断' }}</div>
-            <div v-if="v.occupied_lot">占用 {{ v.occupied_lot.lot_code }}</div>
+            <div v-if="v.occupied_lot">占用 {{ v.occupied_lot.lot_code }} · {{ v.occupied_lot.status }}</div>
             <div style="margin-top:10px;display:flex;gap:8px">
               <button class="btn btn-primary" @click="start(v)">开染程</button>
               <button class="btn" style="background:var(--cream-200)" @click="close(v)" v-if="v.occupied_lot_id">结案</button>

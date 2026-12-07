@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     username TEXT UNIQUE NOT NULL,
     password TEXT NOT NULL,
-    display_name TEXT NOT NULL
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'operator'
 );
 
 CREATE TABLE IF NOT EXISTS yarn_lots (
@@ -76,11 +77,39 @@ CREATE TABLE IF NOT EXISTS outbound_slips (
     signed_at TEXT,
     released INTEGER NOT NULL DEFAULT 0
 );
+
+-- 筒架侧位对位旗：与正式米数行同一事务维护。
+CREATE TABLE IF NOT EXISTS bobbin_seats (
+    lot_id INTEGER NOT NULL,
+    creel_side TEXT NOT NULL,
+    barcode TEXT,
+    pin_seated INTEGER NOT NULL DEFAULT 1,
+    aligned INTEGER NOT NULL DEFAULT 0,
+    empty_pulse_count INTEGER NOT NULL DEFAULT 0,
+    reject_reason TEXT,
+    last_meter_row_id INTEGER,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (lot_id, creel_side),
+    FOREIGN KEY (lot_id) REFERENCES yarn_lots(id)
+);
+
+-- 正式米数册：空座跳数不得入此表。
+CREATE TABLE IF NOT EXISTS winding_meter_rows (
+    id INTEGER PRIMARY KEY,
+    lot_id INTEGER NOT NULL,
+    creel_side TEXT NOT NULL,
+    upper_meters REAL NOT NULL,
+    lower_meters REAL NOT NULL,
+    txn_id TEXT UNIQUE NOT NULL,
+    bobbin_barcode TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (lot_id) REFERENCES yarn_lots(id)
+);
 '''
 
 
 def _connect(path: Path | None = None) -> sqlite3.Connection:
-    conn = sqlite3.connect(path or db_path(), check_same_thread=False)
+    conn = sqlite3.connect(path or db_path(), check_same_thread=False, timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
@@ -99,9 +128,27 @@ def session(path: Path | None = None) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+@contextmanager
+def write_session(path: Path | None = None) -> Iterator[sqlite3.Connection]:
+    """写事务：BEGIN IMMEDIATE 先取写锁，防左右两路并发抢记米时互相越过校验。"""
+    conn = _connect(path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        yield conn
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
+
+
 def init_db(path: Path | None = None) -> None:
     with session(path) as conn:
         conn.executescript(_SCHEMA)
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "role" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'operator'")
 
 
 def utc_now() -> str:

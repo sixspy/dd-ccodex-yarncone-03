@@ -19,6 +19,8 @@ def load_seed(path: Path | None = None) -> dict[str, Any]:
         conn.execute("DELETE FROM dye_timeline")
         conn.execute("DELETE FROM tension_readings")
         conn.execute("DELETE FROM outbound_slips")
+        conn.execute("DELETE FROM winding_meter_rows")
+        conn.execute("DELETE FROM bobbin_seats")
         conn.execute("DELETE FROM yarn_lots")
         conn.execute("DELETE FROM vat_registry")
         for vat in data.get("vats", []):
@@ -74,6 +76,37 @@ def load_seed(path: Path | None = None) -> dict[str, Any]:
                         ev["detail"],
                         ev.get("occurred_at", created),
                         ev.get("actor", "seed"),
+                    ),
+                )
+            # 种子座位态：YC-2604-01 右路筒座留空，夹具据此复现空座跳数。
+            for seat in lot.get("seats", []):
+                conn.execute(
+                    "INSERT INTO bobbin_seats(lot_id,creel_side,barcode,pin_seated,aligned,"
+                    "empty_pulse_count,reject_reason,last_meter_row_id,updated_at) "
+                    "VALUES(?,?,?,?,?,?,?,NULL,?)",
+                    (
+                        lot_id_map[lot["lot_code"]],
+                        seat["creel_side"],
+                        seat.get("barcode"),
+                        1 if seat.get("pin_seated", True) else 0,
+                        1 if seat.get("aligned", False) else 0,
+                        int(seat.get("empty_pulse_count", 0)),
+                        seat.get("reject_reason"),
+                        created,
+                    ),
+                )
+            for row in lot.get("meter_rows", []):
+                conn.execute(
+                    "INSERT INTO winding_meter_rows(lot_id,creel_side,upper_meters,lower_meters,"
+                    "txn_id,bobbin_barcode,created_at) VALUES(?,?,?,?,?,?,?)",
+                    (
+                        lot_id_map[lot["lot_code"]],
+                        row["creel_side"],
+                        float(row["upper_meters"]),
+                        float(row["lower_meters"]),
+                        row["txn_id"],
+                        row.get("bobbin_barcode"),
+                        created,
                     ),
                 )
         for vat in data.get("vats", []):

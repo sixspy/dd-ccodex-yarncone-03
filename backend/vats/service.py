@@ -18,10 +18,17 @@ def list_vats() -> list[dict[str, Any]]:
         ).fetchall()
     out: list[dict[str, Any]] = []
     for r in rows:
-        item = row_to_dict(r)
-        if item and item.get("occupied_lot_id"):
-            item["occupied_lot"] = get_lot(int(item["occupied_lot_id"]))
-        out.append(item)  # type: ignore[arg-type]
+        item = row_to_dict(r) or {}
+        if item.get("occupied_lot_id"):
+            # 染缸页只许看缸态：占用批只给身份与状态，不回填米数。
+            lot = get_lot(int(item["occupied_lot_id"])) or {}
+            item["occupied_lot"] = {
+                "id": lot.get("id"),
+                "lot_code": lot.get("lot_code"),
+                "color_name": lot.get("color_name"),
+                "status": lot.get("status"),
+            }
+        out.append(item)
     return out
 
 

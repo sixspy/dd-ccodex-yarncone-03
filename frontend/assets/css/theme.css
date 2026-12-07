@@ -228,6 +228,12 @@ body {
   color: var(--danger);
 }
 
+.badge-danger {
+  background: #fae3e0;
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .timeline {
   position: relative;
   padding-left: 24px;

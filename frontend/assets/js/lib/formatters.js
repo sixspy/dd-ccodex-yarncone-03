@@ -41,6 +41,12 @@
     return map[kind] || "·";
   }
 
+  function seatLedClass(led) {
+    if (led === "已络完") return "badge";
+    if (/空座|未对位|悬空/.test(led)) return "badge badge-danger";
+    return "badge badge-warn";
+  }
+
   function truncate(str, n) {
     if (!str) return "";
     return str.length > n ? str.slice(0, n) + "…" : str;
@@ -59,5 +65,6 @@
     timelineKindIcon,
     truncate,
     outboundScoreLabel,
+    seatLedClass,
   };
 })();
